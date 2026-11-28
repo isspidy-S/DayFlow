@@ -1,5 +1,9 @@
 package com.dayflow.app
 
+import android.app.TimePickerDialog
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -9,51 +13,99 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+
+@Composable
+fun Ring(frac: Float, label: String) {
+    val p = pal
+    val a by animateFloatAsState(frac, tween(700), label = "ring")
+    Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val st = 6.dp.toPx()
+            val s = Size(this.size.width - st, this.size.height - st)
+            drawArc(p.line, -90f, 360f, false, Offset(st / 2, st / 2), s, style = Stroke(st))
+            drawArc(p.accent, -90f, 360f * a, false, Offset(st / 2, st / 2), s, style = Stroke(st, cap = StrokeCap.Round))
+        }
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
 
 @Composable
 fun HomeScreen() {
     val d = Store.data
+    val pr = d.prefs
     val p = pal
+    val ctx = LocalContext.current
     var filter by remember { mutableStateOf("all") }
     var text by remember { mutableStateOf("") }
     var pri by remember { mutableStateOf(1) }
     var catSel by remember { mutableStateOf("") }
+    var showTime by remember { mutableStateOf(false) }
+    var tFrom by remember { mutableStateOf("") }
+    var tTo by remember { mutableStateOf("") }
     var showAddCat by remember { mutableStateOf(false) }
     var newCat by remember { mutableStateOf("") }
     var delCat by remember { mutableStateOf<Cat?>(null) }
     val open = remember { mutableStateMapOf<String, Boolean>() }
-    val shown = d.tasks.filter { filter == "all" || it.cat == filter }
+    val shown = d.tasks
+        .filter { (filter == "all" || (filter == "overdue" && overdue(it)) || it.cat == filter) && !(pr.hideDone && it.done) }
         .sortedWith(compareBy<Task>({ it.done }, { it.pri }))
+    val total = d.tasks.size
     val left = d.tasks.count { !it.done }
+    val od = d.tasks.count { overdue(it) }
     val date = LocalDate.now()
     val q = QUOTES[(date.toEpochDay() % QUOTES.size).toInt()]
+
+    fun pickTime(onPick: (String) -> Unit) {
+        val n = LocalTime.now()
+        TimePickerDialog(ctx, { _, h, m -> onPick("%02d:%02d".format(h, m)) }, n.hour, n.minute, pr.h24).show()
+    }
 
     fun add() {
         val t = text.trim()
         if (t.isEmpty()) return
-        Store.update { s -> s.copy(tasks = listOf(Task(uid(), t, catSel, pri, false, emptyList())) + s.tasks) }
+        val swap = tFrom.isNotEmpty() && tTo.isNotEmpty() && tTo < tFrom
+        val f = if (swap) tTo else tFrom
+        val e = if (swap) tFrom else tTo
+        Store.update { s -> s.copy(tasks = listOf(Task(uid(), t, catSel, pri, false, emptyList(), f, e, todayStr())) + s.tasks) }
         text = ""
+        tFrom = ""
+        tTo = ""
+        showTime = false
     }
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (pr.pet) item { PetBar() }
         item {
-            val greet = if (d.prefs.name.isNotBlank()) "Hi ${d.prefs.name}. " else ""
-            val status = if (d.tasks.isEmpty()) "a clear day" else "$left left"
-            Head(date.format(DateTimeFormatter.ofPattern("EEEE")), greet + date.format(DateTimeFormatter.ofPattern("d MMMM")) + ", " + status)
+            val greet = if (pr.name.isNotBlank()) "Hi ${pr.name}. " else ""
+            val status = if (total == 0) "a clear day" else "$left left"
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Head(date.format(DateTimeFormatter.ofPattern("EEEE")), greet + date.format(DateTimeFormatter.ofPattern("d MMMM")) + ", " + status)
+                }
+                Ring(if (total == 0) 0f else (total - left).toFloat() / total, "${total - left}/$total")
+            }
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CatChip("All  ${d.tasks.size}", filter == "all", { filter = "all" }, null)
+                CatChip("All  $total", filter == "all", { filter = "all" }, null)
+                CatChip("\u26A0 $od", filter == "overdue", { filter = "overdue" }, null, if (od > 0) Red else null)
                 d.cats.forEach { c ->
                     CatChip("${c.name}  ${d.tasks.count { it.cat == c.id }}", filter == c.id, { filter = c.id }, { delCat = c })
                 }
@@ -74,14 +126,31 @@ fun HomeScreen() {
                     Pill("No category", catSel == "") { catSel = "" }
                     d.cats.forEach { c -> Pill(c.name, catSel == c.id) { catSel = c.id } }
                 }
-                Spacer(Modifier.height(12.dp))
-                Btn("Add task", Modifier.align(Alignment.End)) { add() }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("\u23F1", fontSize = 22.sp, modifier = Modifier.clickable { showTime = !showTime }.padding(4.dp))
+                    if (showTime) {
+                        Pill(if (tFrom.isEmpty()) "From" else fmtT(tFrom, pr.h24), tFrom.isNotEmpty()) { pickTime { tFrom = it } }
+                        Text("to", color = p.muted, fontSize = 13.sp)
+                        Pill(if (tTo.isEmpty()) "Until" else fmtT(tTo, pr.h24), tTo.isNotEmpty()) { pickTime { tTo = it } }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Btn("Add task") { add() }
+                }
             }
         }
         items(shown, key = { it.id }) { t ->
-            TaskRow(t, d.cats.find { it.id == t.cat }, open[t.id] == true) { open[t.id] = !(open[t.id] ?: false) }
+            TaskRow(t, d.cats.find { it.id == t.cat }, open[t.id] == true, pr.h24) { open[t.id] = !(open[t.id] ?: false) }
         }
-        if (d.prefs.quote) {
+        if (d.tasks.any { it.done }) {
+            item {
+                Text(
+                    "Clear completed", color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { Store.update { s -> s.copy(tasks = s.tasks.filter { !it.done }) } }.padding(6.dp)
+                )
+            }
+        }
+        if (pr.quote) {
             item {
                 Panel {
                     Text("TODAY\u2019S THOUGHT", color = p.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -90,6 +159,13 @@ fun HomeScreen() {
                     Spacer(Modifier.height(6.dp))
                     Text("\u2014 ${q.second}", color = p.muted, fontSize = 13.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic)
                 }
+            }
+            item {
+                Text(
+                    "\u2726 one day at a time \u2726", color = p.muted, fontSize = 14.sp,
+                    fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
+                    modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
+                )
             }
         }
     }
@@ -141,25 +217,29 @@ fun HomeScreen() {
 }
 
 @Composable
-fun CatChip(text: String, selected: Boolean, onTap: () -> Unit, onLong: (() -> Unit)?) {
+fun CatChip(text: String, selected: Boolean, onTap: () -> Unit, onLong: (() -> Unit)?, tint: Color? = null) {
     val p = pal
     Box(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) p.ink else p.field)
+            .background(if (selected) p.accent else p.field)
             .pointerInput(text) {
                 detectTapGestures(onTap = { onTap() }, onLongPress = { onLong?.invoke() })
             }
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
-        Text(text, color = if (selected) p.bg else p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            color = if (selected) p.onAccent else (tint ?: p.muted)
+        )
     }
 }
 
 @Composable
-fun TaskRow(t: Task, cat: Cat?, expanded: Boolean, onOpen: () -> Unit) {
+fun TaskRow(t: Task, cat: Cat?, expanded: Boolean, h24: Boolean, onOpen: () -> Unit) {
     val p = pal
     val c = priColor(t.pri)
+    val late = overdue(t)
     var sub by remember(t.id) { mutableStateOf("") }
     fun upd(f: (Task) -> Task) {
         Store.update { s -> s.copy(tasks = s.tasks.map { if (it.id == t.id) f(it) else it }) }
@@ -170,7 +250,13 @@ fun TaskRow(t: Task, cat: Cat?, expanded: Boolean, onOpen: () -> Unit) {
         upd { x -> x.copy(subs = x.subs + Sub(uid(), v, false)) }
         sub = ""
     }
-    Column(Modifier.fillMaxWidth()) {
+    val timeText = when {
+        t.tFrom.isNotEmpty() && t.tTo.isNotEmpty() -> fmtT(t.tFrom, h24) + " to " + fmtT(t.tTo, h24)
+        t.tFrom.isNotEmpty() -> "Starts " + fmtT(t.tFrom, h24)
+        t.tTo.isNotEmpty() -> "By " + fmtT(t.tTo, h24)
+        else -> ""
+    }
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Dot(t.done, c) { upd { it.copy(done = !it.done) } }
             Spacer(Modifier.width(14.dp))
@@ -180,6 +266,13 @@ fun TaskRow(t: Task, cat: Cat?, expanded: Boolean, onOpen: () -> Unit) {
                     color = if (t.done) p.muted else p.ink,
                     textDecoration = if (t.done) TextDecoration.LineThrough else null
                 )
+                if (timeText.isNotEmpty()) {
+                    Text(
+                        if (late) "$timeText, overdue" else timeText,
+                        color = if (late) Red else p.muted, fontSize = 13.sp,
+                        fontWeight = if (late) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(priName(t.pri), color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     if (cat != null) Text(cat.name, color = p.muted, fontSize = 12.sp)

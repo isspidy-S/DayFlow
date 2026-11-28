@@ -75,6 +75,8 @@ fun CalendarScreen() {
         Text("Press and hold an hour to add a task.", color = p.muted, fontSize = 13.sp)
         Spacer(Modifier.height(10.dp))
         Schedule(sel, d, h24) { slot = it }
+        Spacer(Modifier.height(22.dp))
+        MonthlyPlan(ym)
         Spacer(Modifier.height(24.dp))
     }
 
@@ -97,7 +99,7 @@ fun RowScope.DayCell(
             .padding(2.dp)
             .clip(CircleShape)
             .then(
-                if (selected) Modifier.background(p.ink)
+                if (selected) Modifier.background(p.accent)
                 else if (today) Modifier.border(1.5.dp, p.ink, CircleShape)
                 else Modifier
             )
@@ -106,7 +108,7 @@ fun RowScope.DayCell(
             },
         contentAlignment = Alignment.Center
     ) {
-        Text("$n", color = if (selected) p.bg else p.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text("$n", color = if (selected) p.onAccent else p.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         if (mark != null && mark.imp) {
             Box(Modifier.align(Alignment.TopStart).padding(top = 5.dp, start = 7.dp).size(6.dp).clip(CircleShape).background(Red))
         }
@@ -117,7 +119,7 @@ fun RowScope.DayCell(
             )
         }
         if (hasPlan) {
-            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(4.dp).clip(CircleShape).background(if (selected) p.bg else p.ink))
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(4.dp).clip(CircleShape).background(if (selected) p.onAccent else p.accent))
         }
     }
 }
@@ -159,7 +161,7 @@ fun Schedule(sel: LocalDate, d: AppData, h24: Boolean, onLong: (Int) -> Unit) {
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
                     if (isToday && now.hour == h) {
-                        Box(Modifier.offset(y = 58.dp * (now.minute / 60f)).fillMaxWidth().height(2.dp).background(p.ink))
+                        Box(Modifier.offset(y = 58.dp * (now.minute / 60f)).fillMaxWidth().height(2.dp).background(p.accent))
                     }
                 }
             }
@@ -174,7 +176,7 @@ fun PlanItem(pl: Plan, key: String) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(p.field).padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Dot(pl.done, p.ink, 18.dp) {
+        Dot(pl.done, p.accent, 18.dp) {
             Store.update { s ->
                 val list = (s.plans[key] ?: emptyList()).map { if (it.id == pl.id) it.copy(done = !it.done) else it }
                 s.copy(plans = s.plans + (key to list))
@@ -268,4 +270,104 @@ fun MarkDialog(date: LocalDate, onClose: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Close", color = p.ink) } }
     )
+}
+
+@Composable
+fun GoalRow(g: Goal, onToggle: () -> Unit, onDelete: () -> Unit) {
+    val p = pal
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Dot(g.done, p.accent, 22.dp) { onToggle() }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            g.text, modifier = Modifier.weight(1f), fontSize = 15.sp,
+            color = if (g.done) p.muted else p.ink,
+            textDecoration = if (g.done) TextDecoration.LineThrough else null
+        )
+        Text("\u00D7", color = p.muted, fontSize = 20.sp, modifier = Modifier.clickable { onDelete() }.padding(6.dp))
+    }
+}
+
+@Composable
+fun MonthlyPlan(ym: YearMonth) {
+    val d = Store.data
+    val p = pal
+    val key = ym.toString()
+    val mp = d.months[key] ?: MonthPlan()
+    var wk by remember(key) { mutableStateOf(0) }
+    var mtxt by remember(key) { mutableStateOf("") }
+    var wtxt by remember(key) { mutableStateOf("") }
+    val wi = minOf(wk, mp.weeks.size - 1)
+
+    fun save(m: MonthPlan) {
+        Store.update { s -> s.copy(months = s.months + (key to m)) }
+    }
+    fun addM() {
+        val v = mtxt.trim()
+        if (v.isEmpty()) return
+        save(mp.copy(goals = mp.goals + Goal(uid(), v, false)))
+        mtxt = ""
+    }
+    fun editW(f: (List<Goal>) -> List<Goal>) {
+        save(mp.copy(weeks = mp.weeks.mapIndexed { i, g -> if (i == wi) f(g) else g }))
+    }
+    fun addW() {
+        val v = wtxt.trim()
+        if (v.isEmpty()) return
+        editW { l -> l + Goal(uid(), v, false) }
+        wtxt = ""
+    }
+
+    Panel {
+        Text("Monthly plan", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Field(mtxt, { mtxt = it }, "Add a target for this month", Modifier.weight(1f), onDone = { addM() })
+            Btn("Add") { addM() }
+        }
+        mp.goals.forEach { g ->
+            GoalRow(
+                g,
+                { save(mp.copy(goals = mp.goals.map { if (it.id == g.id) it.copy(done = !it.done) else it })) },
+                { save(mp.copy(goals = mp.goals.filter { it.id != g.id })) }
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            Box(Modifier.padding(start = 10.dp).width(2.dp).fillMaxHeight().background(p.line))
+            Column(Modifier.padding(start = 14.dp).weight(1f)) {
+                Text("Weekly plan", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    mp.weeks.forEachIndexed { i, _ -> CatChip("Week ${i + 1}", i == wi, { wk = i }, null) }
+                    if (mp.weeks.size < 5) {
+                        CatChip("+", false, {
+                            save(mp.copy(weeks = mp.weeks.plusElement(emptyList())))
+                            wk = mp.weeks.size
+                        }, null)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Field(wtxt, { wtxt = it }, "Add a target for week ${wi + 1}", Modifier.weight(1f), onDone = { addW() })
+                    Btn("Add") { addW() }
+                }
+                mp.weeks[wi].forEach { g ->
+                    GoalRow(
+                        g,
+                        { editW { l -> l.map { if (it.id == g.id) it.copy(done = !it.done) else it } } },
+                        { editW { l -> l.filter { it.id != g.id } } }
+                    )
+                }
+                if (mp.weeks.size > 1 && wi == mp.weeks.size - 1) {
+                    Text(
+                        "Remove this week", color = p.muted, fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 12.dp).clickable {
+                            save(mp.copy(weeks = mp.weeks.dropLast(1)))
+                            wk = mp.weeks.size - 2
+                        }
+                    )
+                }
+            }
+        }
+    }
 }

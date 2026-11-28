@@ -10,6 +10,7 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 object Reminders {
@@ -20,9 +21,15 @@ object Reminders {
         nm.createNotificationChannel(NotificationChannel(CH, "Task reminders", NotificationManager.IMPORTANCE_DEFAULT))
     }
 
-    private fun alarmIntent(ctx: Context): PendingIntent =
+    private fun dailyIntent(ctx: Context): PendingIntent =
         PendingIntent.getBroadcast(
             ctx, 7, Intent(ctx, ReminderReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    private fun everyIntent(ctx: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            ctx, 9, Intent(ctx, ReminderReceiver::class.java).putExtra("iv", true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -31,12 +38,30 @@ object Reminders {
         var t = LocalDateTime.now().withHour(h).withMinute(m).withSecond(0).withNano(0)
         if (!t.isAfter(LocalDateTime.now())) t = t.plusDays(1)
         val ms = t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        am.setInexactRepeating(AlarmManager.RTC_WAKEUP, ms, AlarmManager.INTERVAL_DAY, alarmIntent(ctx))
+        am.setInexactRepeating(AlarmManager.RTC_WAKEUP, ms, AlarmManager.INTERVAL_DAY, dailyIntent(ctx))
+    }
+
+    fun scheduleEvery(ctx: Context, hours: Int) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        am.cancel(everyIntent(ctx))
+        if (hours <= 0) return
+        val iv = hours * 3600000L
+        am.setInexactRepeating(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + iv, iv, everyIntent(ctx))
     }
 
     fun cancel(ctx: Context) {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        am.cancel(alarmIntent(ctx))
+        am.cancel(dailyIntent(ctx))
+        am.cancel(everyIntent(ctx))
+    }
+
+    fun apply(ctx: Context, p: Prefs) {
+        if (p.remOn) {
+            schedule(ctx, p.remH, p.remM)
+            scheduleEvery(ctx, p.remEvery)
+        } else {
+            cancel(ctx)
+        }
     }
 
     fun message(): String? {
@@ -69,6 +94,10 @@ object Reminders {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Store.init(ctx)
+        if (intent.getBooleanExtra("iv", false)) {
+            val h = LocalTime.now().hour
+            if (h < 8 || h >= 22) return
+        }
         val m = Reminders.message()
         if (m != null) Reminders.show(ctx, m)
     }
@@ -77,7 +106,10 @@ class ReminderReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Store.init(ctx)
-        val p = Store.data.prefs
-        if (p.remOn) Reminders.schedule(ctx, p.remH, p.remM)
+        Reminders.apply(ctx, Store.data.prefs)
+        try {
+            Widgets.refresh(ctx)
+        } catch (e: Exception) {
+        }
     }
 }

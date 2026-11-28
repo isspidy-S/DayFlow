@@ -65,17 +65,17 @@ fun HabitsScreen() {
                         Box(
                             Modifier.padding(top = 4.dp).size(34.dp).clip(CircleShape)
                                 .then(
-                                    if (sel) Modifier.background(p.ink)
+                                    if (sel) Modifier.background(p.accent)
                                     else if (day == today) Modifier.border(1.5.dp, p.ink, CircleShape)
                                     else Modifier
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("${day.dayOfMonth}", color = if (sel) p.bg else p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${day.dayOfMonth}", color = if (sel) p.onAccent else p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Box(
                             Modifier.padding(top = 3.dp).size(5.dp).clip(CircleShape)
-                                .background(if (dayState(d, day.toString()) == 2) p.ink else Color.Transparent)
+                                .background(if (dayState(d, day.toString()) == 2) p.accent else Color.Transparent)
                         )
                     }
                 }
@@ -127,7 +127,7 @@ fun HabitRow(h: Habit, key: String, future: Boolean) {
     val s = streak(h)
     Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(1.dp).background(p.line))
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Dot(done, p.ink) {
+        Dot(done, p.accent) {
             if (!future) {
                 Store.update { st ->
                     st.copy(habits = st.habits.map {
@@ -187,17 +187,17 @@ fun MonthCard(ym: YearMonth, d: AppData, onMonth: (YearMonth) -> Unit) {
                         Box(
                             Modifier.weight(1f).aspectRatio(1f).padding(3.dp).clip(CircleShape)
                                 .then(
-                                    if (st == 2) Modifier.background(p.ink)
+                                    if (st == 2) Modifier.background(p.accent)
                                     else if (st == 1) Modifier.background(p.half)
                                     else Modifier
                                 )
                                 .then(
-                                    if (date == today) Modifier.border(1.5.dp, if (st == 2) p.bg else p.ink, CircleShape)
+                                    if (date == today) Modifier.border(1.5.dp, if (st == 2) p.onAccent else p.ink, CircleShape)
                                     else Modifier
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("$n", fontSize = 14.sp, color = if (st == 2) p.bg else p.ink, fontWeight = FontWeight.Medium)
+                            Text("$n", fontSize = 14.sp, color = if (st == 2) p.onAccent else p.ink, fontWeight = FontWeight.Medium)
                         }
                     }
                 }

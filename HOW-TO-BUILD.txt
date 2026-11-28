@@ -1,55 +1,42 @@
-DAYFLOW (native Android app) - HOW TO GET YOUR APK
-===================================================
-No coding needed. You only need a browser and a free GitHub account.
-GitHub builds the app for you in the cloud. This takes about 10 minutes.
+DAYFLOW 2.0 (native Android app)
+================================
 
-IMPORTANT
-- GitHub does NOT unzip files. First UNZIP this zip on your computer.
-- This makes an ANDROID app (APK). It does not install on iPhone.
+A) UPDATING THE APP YOU ALREADY HAVE ON GITHUB (you only do this)
+------------------------------------------------------------------
+1. UNZIP this zip on your computer. You get a folder "dayflow-native".
+2. Open your repository on github.com (the "dayflow" one you made before).
+3. Click "Add file", then "Upload files".
+4. Open the unzipped "dayflow-native" folder. Select EVERYTHING inside it:
+     the "app" folder, build.gradle.kts, settings.gradle.kts, gradle.properties
+   Drag them onto the GitHub page.
+   (Drag the things INSIDE dayflow-native, not the dayflow-native folder itself.)
+   GitHub replaces the old files with the new ones automatically.
+5. Wait until every file finishes uploading. Scroll down. Click "Commit changes".
+6. Click the "Actions" tab. A new "Build Android APK" run starts by itself
+   (yellow circle). Wait 8 to 12 minutes for a green tick.
+   If it does not start: click "Build Android APK" on the left, then "Run workflow".
+7. Click the finished run, scroll to "Artifacts", click "Dayflow-APK",
+   unzip it and install app-debug.apk on your phone.
+8. IMPORTANT, FIRST UPDATE ONLY: uninstall the old Dayflow from your phone
+   BEFORE installing this one (Android refuses to update an app that was signed
+   with a different key). Your old data will be gone. This version now uses a
+   fixed signing key, so every later update installs over the top and keeps
+   your data.
 
-STEP 1 - Make a free GitHub account
-  1. Go to https://github.com/signup and sign up. Verify your email.
+You do NOT need to touch the workflow file again. It is already in your repository.
 
-STEP 2 - Create an empty repository (a folder online)
-  1. Click the "+" at the top right, then "New repository".
-  2. Repository name: dayflow
-  3. Choose "Public" (free builds have no limit on public repositories).
-  4. Do NOT tick "Add a README". Click "Create repository".
-
-STEP 3 - Upload the app files
-  1. On the new empty page, click the link "uploading an existing file".
-  2. Open the unzipped "dayflow-native" folder on your computer.
-  3. Select EVERYTHING inside it and drag it into the GitHub page:
-       the "app" folder, build.gradle.kts, settings.gradle.kts, gradle.properties
-     (Drag the things INSIDE dayflow-native, not the dayflow-native folder itself.)
-  4. Wait until all files finish uploading. Scroll down, click "Commit changes".
-
-STEP 4 - Add the build workflow (copy and paste)
-  1. On your repository page click "Add file", then "Create new file".
-  2. In the name box type exactly:   .github/workflows/build.yml
-     (when you type each / the box makes a folder)
-  3. Open BUILD-WORKFLOW/build.yml from the zip, copy ALL the text,
-     and paste it into the big editor box.
-  4. Click "Commit changes", then "Commit changes" again in the pop-up.
-
-STEP 5 - Watch the build
-  1. Click the "Actions" tab at the top of your repository.
-  2. You will see "Build Android APK" running (yellow circle).
-     If you see a green button asking to enable workflows, click it.
-  3. Wait about 5 to 10 minutes. A green tick means success.
-     If nothing started: click "Build Android APK" on the left, then
-     "Run workflow", then the green "Run workflow" button.
-
-STEP 6 - Download the APK
-  1. Click the finished run (the green tick row).
-  2. Scroll to the bottom to the "Artifacts" box.
-  3. Click "Dayflow-APK". A zip downloads. Unzip it: inside is app-debug.apk.
-
-STEP 7 - Install on your Android phone
-  1. Send app-debug.apk to your phone (USB, WhatsApp to yourself, Google Drive).
-  2. Tap the file. If asked, allow "Install unknown apps" for that app.
-  3. Tap Install. Open Dayflow.
+B) FIRST TIME (if you are starting a new repository)
+-----------------------------------------------------
+1. Create a free account at https://github.com/signup
+2. "+" (top right) > "New repository" > name: dayflow > Public > Create.
+3. Click "uploading an existing file". Drag in everything from inside the
+   unzipped "dayflow-native" folder. Click "Commit changes".
+4. "Add file" > "Create new file". Name:  .github/workflows/build.yml
+   Paste the contents of BUILD-WORKFLOW/build.yml. Click "Commit changes".
+5. Open the "Actions" tab and follow steps 6 and 7 above.
 
 IF THE BUILD FAILS (red X)
-  1. Click the failed run, then click the red step ("Build the APK").
-  2. Copy the last 40 lines of the log and send them to me. I will fix it.
+--------------------------
+Click the failed run > click the red step "Build the APK" > copy the last
+40 lines of the log and send them to me. Your phone keeps working with the
+old app until you install a new APK, so nothing is lost.

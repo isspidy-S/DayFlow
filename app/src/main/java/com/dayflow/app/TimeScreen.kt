@@ -142,7 +142,7 @@ fun TimeScreen() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     for (i in 0..3) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(if (i < f) p.ink else p.line))
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(if (i < f) p.accent else p.line))
                     }
                     Text("$n done today", color = p.muted, fontSize = 13.sp)
                 }
