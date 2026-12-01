@@ -1,42 +1,41 @@
-DAYFLOW 2.0 (native Android app)
-================================
+DAYFLOW 3.0 (native Android app) - UPDATE GUIDE
+================================================
 
-A) UPDATING THE APP YOU ALREADY HAVE ON GITHUB (you only do this)
-------------------------------------------------------------------
+YOU ONLY NEED TO DO THIS (updating the repository you already have)
+--------------------------------------------------------------------
 1. UNZIP this zip on your computer. You get a folder "dayflow-native".
-2. Open your repository on github.com (the "dayflow" one you made before).
+2. Open your "dayflow" repository on github.com.
 3. Click "Add file", then "Upload files".
 4. Open the unzipped "dayflow-native" folder. Select EVERYTHING inside it:
      the "app" folder, build.gradle.kts, settings.gradle.kts, gradle.properties
    Drag them onto the GitHub page.
    (Drag the things INSIDE dayflow-native, not the dayflow-native folder itself.)
    GitHub replaces the old files with the new ones automatically.
-5. Wait until every file finishes uploading. Scroll down. Click "Commit changes".
+5. Wait until every file finishes uploading. Scroll down and click "Commit changes".
 6. Click the "Actions" tab. A new "Build Android APK" run starts by itself
    (yellow circle). Wait 8 to 12 minutes for a green tick.
    If it does not start: click "Build Android APK" on the left, then "Run workflow".
 7. Click the finished run, scroll to "Artifacts", click "Dayflow-APK",
-   unzip it and install app-debug.apk on your phone.
-8. IMPORTANT, FIRST UPDATE ONLY: uninstall the old Dayflow from your phone
-   BEFORE installing this one (Android refuses to update an app that was signed
-   with a different key). Your old data will be gone. This version now uses a
-   fixed signing key, so every later update installs over the top and keeps
-   your data.
+   unzip it and install app-debug.apk on top of your current Dayflow.
+   (This version is signed with the same key as version 2, so it updates
+   over the top and keeps your data. If you are coming from version 1,
+   uninstall the old app first.)
 
-You do NOT need to touch the workflow file again. It is already in your repository.
+You do NOT need to touch the workflow file. It stays exactly as it is.
 
-B) FIRST TIME (if you are starting a new repository)
------------------------------------------------------
-1. Create a free account at https://github.com/signup
-2. "+" (top right) > "New repository" > name: dayflow > Public > Create.
-3. Click "uploading an existing file". Drag in everything from inside the
-   unzipped "dayflow-native" folder. Click "Commit changes".
-4. "Add file" > "Create new file". Name:  .github/workflows/build.yml
-   Paste the contents of BUILD-WORKFLOW/build.yml. Click "Commit changes".
-5. Open the "Actions" tab and follow steps 6 and 7 above.
+WHY IT OPENS FASTER NOW
+-----------------------
+The app is built in an optimized mode (code shrinking, not debuggable, and
+Compose startup profiles). Android also compiles it ahead of time, so the
+first open after installing can still take a moment, and every open after
+that is faster. The launch splash is also shorter.
 
 IF THE BUILD FAILS (red X)
 --------------------------
 Click the failed run > click the red step "Build the APK" > copy the last
-40 lines of the log and send them to me. Your phone keeps working with the
-old app until you install a new APK, so nothing is lost.
+40 lines of the log and send them to me.
+If the log mentions "R8" or "minify": open app/build.gradle.kts on GitHub
+(pencil icon), change both lines  isMinifyEnabled = true  to
+isMinifyEnabled = false  and  isShrinkResources = true  to
+isShrinkResources = false  , then commit. That turns the shrinking off.
+Your phone keeps your current app until you install a new APK.
