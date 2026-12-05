@@ -5,6 +5,10 @@ on:
   push:
     branches: [ main, master ]
 
+# needed so the workflow can create a GitHub Release (AppVault reads Releases)
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,11 +30,58 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      # Without a fixed key every GitHub run signs the APK with a new random key,
+      # and Android refuses to update an installed app signed with a different key.
+      - name: Use the fixed signing key
+        run: |
+          set -euo pipefail
+          if [ ! -f dayflow-debug.keystore ]; then
+            echo "::error::dayflow-debug.keystore is missing from the repo root. Upload it, otherwise updates cannot install over the old version."
+            exit 1
+          fi
+          mkdir -p ~/.android
+          cp dayflow-debug.keystore ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android | tail -3
+
+      # Make the app's version number rise on every build (needed for AppVault update detection).
+      # Only touches lines that have a plain number; harmless if your gradle file already reads it elsewhere.
+      - name: Set version from run number
+        run: |
+          N=${{ github.run_number }}
+          for f in app/build.gradle.kts app/build.gradle; do
+            [ -f "$f" ] || continue
+            sed -i -E "s/versionCode[[:space:]]*=?[[:space:]]*[0-9]+/versionCode = $N/" "$f"
+            sed -i -E "s/versionName[[:space:]]*=?[[:space:]]*\"[^\"]*\"/versionName = \"1.$N\"/" "$f"
+            echo "== $f"; grep -nE "versionCode|versionName" "$f" || true
+          done
+
       - name: Build the APK
         run: gradle assembleDebug --no-daemon --refresh-dependencies --stacktrace
+
+      - name: Name the APK and show its signature
+        run: |
+          set -euo pipefail
+          cp app/build/outputs/apk/debug/app-debug.apk DayFlow.apk
+          bt="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          # this certificate line must be IDENTICAL on every run
+          "$bt/apksigner" verify --print-certs DayFlow.apk | head -3 || true
+          "$bt/aapt" dump badging DayFlow.apk | head -1 || true
 
       - name: Save the APK so you can download it
         uses: actions/upload-artifact@v4
         with:
           name: Dayflow-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: DayFlow.apk
+
+      # Publish a GitHub Release so AppVault can list and install/update the app.
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v1.${{ github.run_number }}"
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" DayFlow.apk \
+            --title "DayFlow 1.${{ github.run_number }}" \
+            --notes "Build #${{ github.run_number }}" \
+            --target "${{ github.sha }}"
