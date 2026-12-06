@@ -1,0 +1,15 @@
+{
+  "displayName": "Dayflow",
+  "category": "Apps",
+  "icon": "icon.png",
+  "screenshots": [
+    "screenshots\/shot1.jpg",
+    "screenshots\/shot2.jpg",
+    "screenshots\/shot3.jpg",
+    "screenshots\/shot4.jpg",
+    "screenshots\/shot5.jpg"
+  ],
+  "videos": [
+    "https:\/\/youtube.com\/shorts\/icJhLtAeApQ?si=clNcUWNPR3OIhXy5"
+  ]
+}
